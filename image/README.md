@@ -83,6 +83,30 @@ power-off, and the serial log's tail is part of every report.
 That fix's run is the next thing owed; this section will be
 updated with what it actually proves, and nothing more.
 
+Runs #3–#5 (2026-12-26) then walked the boot the rest of the
+way, each failure read out of the preserved logs rather than
+guessed at. Run #3's log named the deeper fault the mute init
+had hidden: the initramfs's "busybox" was its package's
+initramfs-tools hook *text* file, picked by a bare
+`find -name`, and the kernel refused `/init` with ENOEXEC —
+"No working init found." The binary is now named by its exact
+path and verified as an arm64 ELF before the initramfs is
+built. Run #4 booted the whole system — first boot ran end to
+end — and Run #5, with one dishonest marker anchored to the
+exact line it claimed to measure, told the remaining truth:
+the guardian was never started until *after* the first boot
+had finished and its self-check had already asked. The cause
+was in this project's own unit file: the first-boot unit
+declared `Before=` the guardian and watchdog services, while
+the first-boot script itself starts those services and then
+waits for the guardian to answer — an ordering that makes the
+proof step impossible under systemd, on any hardware. (The
+sandbox first-boot simulation could not see it: it starts the
+guardian directly, by design.) The `Before=` line is removed;
+the script's own order — install first, then activate — is
+the sequencing, as the script's header always described. The
+run that proves the whole chain is the next thing owed.
+
 **Not verified: the finished image booting on a real Pi, and
 the emulated boot of the finished image.** Assembly is proven
 (see above); a boot — emulated or real — is not, yet. The

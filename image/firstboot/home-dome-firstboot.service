@@ -3,7 +3,6 @@ Description=Home Dome first boot - install with the standard choices, prove it, 
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=!/opt/home-dome/data/FIRST-BOOT-DONE
-Before=home-dome.service home-dome-watchdog.service
 
 [Service]
 Type=oneshot
