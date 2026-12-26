@@ -1,16 +1,16 @@
 # Home Dome — Competitive Audit
 
 **Date:** December 25, 2026
-**Subject:** Home Dome Phase 1 (`~/workspace/home-dome/`, private, not released) vs. the
-existing home-network protection field.
+**Subject:** Home Dome Phase 1 vs. the existing home-network
+protection field.
 **Question from the owner:** where are we missing things, and where are we winning?
 **Standing law (owner, Dec 25, 2026), treated here as a scoring dimension, not a
 footnote:** households stay locked down to themselves — *"we don't touch anything;
 they just use this to keep themselves secure."*
 
 Method: Home Dome scored from its own code, docs, and self-test (re-run during this
-audit: **31/31 checks pass**). Rivals scored from the prior landscape research
-(`~/workspace/iron-dome/WIFI-PRODUCT-RESEARCH.md`) plus live re-verification of
+audit: **31/31 checks pass**). Rivals scored from prior landscape research
+plus live re-verification of
 dated facts (prices, plan limits, end-of-life status, privacy architecture) on
 Dec 25, 2026. Where a number comes from a third-party test rather than the vendor,
 it is labelled as such.
@@ -563,4 +563,4 @@ release-blocking work)**
 - CUJO end of life Mar 1, 2021 and cloud-dependence; category status table:
   https://cybersec24.com/guides/what-happened-to-cujo-akita-rattrap-smart-firewalls/
 - Prior landscape research (graveyard, grades, Firewalla/Fing history):
-  `~/workspace/iron-dome/WIFI-PRODUCT-RESEARCH.md`
+  internal research notes, on file with the project

@@ -2,7 +2,8 @@
 
 A dome for the house.
 
-Iron Dome watches a small business's website: a passive decoy that
+[Iron Dome](https://github.com/nickstrooo-bot/iron-dome-honeypot)
+watches a small business's website: a passive decoy that
 notices intruders, wastes their time, and writes everything down in
 plain language. Home Dome is the same doctrine moved indoors — a
 small guardian that sits at a home's DNS door, stops the calls a
@@ -105,6 +106,9 @@ The one job left is pointing your router's DNS at the Pi —
 step-by-step guides for each router family are in
 [docs/routers/](docs/routers/). Building the image, and flashing
 it safely (checksum first), is in [image/README.md](image/README.md).
+A finished image — built and boot-tested by the project's own
+pipeline — is linked from the
+[Releases page](https://github.com/nickstrooo-bot/home-dome/releases).
 
 **The same guardian, other doors.** No Pi? Nothing about the
 guardian is Pi-shaped:
@@ -139,10 +143,17 @@ first-boot flow are exercised end to end by the self-test
 first-boot flow has also been run inside the stock Raspberry
 Pi OS image's own arm64 filesystem under QEMU emulation
 ([image/qemu/](image/qemu/)) — the image's own Python running
-the real install and first boot. What has *not* happened yet:
-a finished image booting on a real Pi, and the two-week soak
-on real hardware with a non-technical owner. That soak is the
-release gate, and it stands.
+the real install and first boot. And the finished image itself
+— assembled by the project's own pipeline on a GitHub Actions
+runner — has booted end to end under emulation: a stand-in
+generic kernel against the image's real root filesystem, first
+boot completed, all six markers found, the guardian live and
+answering ([image/README.md](image/README.md) tells the whole
+run-by-run story). What has *not* happened yet: a boot on a
+real Pi. The emulated boot used a stand-in kernel — the Pi's
+own kernel and firmware path is unproven — and the two-week
+soak on real hardware with a non-technical owner has not
+happened. That soak is the release gate, and it stands.
 
 ## The architecture, honestly
 
@@ -199,7 +210,7 @@ real traffic from the first minute.
 | `fixture_week.py` | The fictional Hartley family's simulated weeks |
 | `make_sample.py` | Regenerates `sample-report.txt` from those weeks |
 | `sample-report.txt` | What the weekly report sounds like |
-| `selftest.py` | 73 checks: the 31 phase-1 checks plus list scale and rollback, cache, IPv6, DNS over TLS, DNSSEC honesty, fuzz survival, SafeSearch, retention, preflight, and the no-phone-home proof |
+| `selftest.py` | 101 checks: the 31 phase-1 checks plus list scale and rollback, cache, IPv6, DNS over TLS, DNSSEC honesty, fuzz survival, SafeSearch, retention, preflight, the no-phone-home proof, the defaults install, the review card, the self-check, and the first-boot flow |
 | `deploy/` | systemd units for the guardian and the watchdog, plus the report and list timers; the installer also generates a set into `deploy/generated/` |
 
 ## What this is not (yet)

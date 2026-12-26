@@ -7,6 +7,13 @@ installs itself, starts itself, checks itself, and leaves its
 review card where you can read it. The only job left after that
 is pointing your router's DNS at the Pi (../docs/routers/).
 
+Where to get it: a finished image, built and boot-tested by
+the project's own pipeline, is linked from the
+[Releases page](https://github.com/nickstrooo-bot/home-dome/releases)
+of this repository — the release notes point to the pipeline
+run that holds it. Building it yourself, from the official
+stock image, is the rest of this file.
+
 This folder builds that image. It is a build tool, not a
 product: the image itself is assembled from the official
 Raspberry Pi OS Lite image plus the payload in this project.
