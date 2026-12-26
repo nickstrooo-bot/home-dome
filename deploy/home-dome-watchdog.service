@@ -1,0 +1,21 @@
+[Unit]
+Description=Home Dome watchdog (watches the guardian)
+After=network-online.target home-dome.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=homedome
+Group=homedome
+WorkingDirectory=/opt/home-dome
+ExecStart=/usr/bin/python3 /opt/home-dome/watchdog.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/home-dome/data
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

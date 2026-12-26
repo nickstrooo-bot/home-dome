@@ -1,0 +1,65 @@
+{
+  "_comment": "Home Dome configuration. Safe defaults: binds to the local network interface on port 53 (the installer can pick the unprivileged port 5353 for a first run), alert webhook blank (disabled), file alerts always on. NEVER put real credentials in this file. The household name is used only inside reports generated and kept in this home.",
+  "alerts": {
+    "_comment": "file: always on unless set false. webhook: blank = disabled; if set, alerts are POSTed to that one address and nowhere else. dedupe_window_seconds: a repeat alert of the same kind about the same subject inside the window is counted, not re-sent.",
+    "dedupe_window_seconds": 3600,
+    "file": true,
+    "webhook_url": ""
+  },
+  "devices": {
+    "_comment": "Known devices, by the fixed address your router gives them. Give each a plain name; mark the children's devices with kid: true and the family profile gives them the extra shielding. Devices not listed here are learned the first time they ask a question, and the first sighting raises a new-device alert.",
+    "known": [
+      {
+        "ip": "192.168.1.40",
+        "kid": false,
+        "name": "Living room TV"
+      },
+      {
+        "ip": "192.168.1.51",
+        "kid": true,
+        "name": "Wren's tablet"
+      },
+      {
+        "ip": "192.168.1.52",
+        "kid": false,
+        "name": "Alex's phone"
+      },
+      {
+        "ip": "192.168.1.53",
+        "kid": false,
+        "name": "Jordan's laptop"
+      },
+      {
+        "ip": "192.168.1.60",
+        "kid": false,
+        "name": "Front doorbell"
+      }
+    ]
+  },
+  "household": {
+    "name": "the Hartley family"
+  },
+  "paths": {
+    "data_dir": "data"
+  },
+  "profile": {
+    "_comment": "family: malware + ads + trackers + data brokers + adult, and kid devices also get social + gambling blocked. standard: malware + ads + trackers + data brokers. light: malware only.",
+    "name": "family"
+  },
+  "resolver": {
+    "_comment": "upstream_dns is the resolver the guardian asks when a question is allowed through. It is one of only two destinations this software ever contacts (the other is your alert webhook, if you set one). The guardian speaks DNS over UDP and TCP and forwards over whichever upstream_transport you choose (default udp). block_response: 'zero' answers blocked questions with 0.0.0.0; 'nxdomain' answers that the name does not exist.",
+    "bind": "0.0.0.0",
+    "block_response": "zero",
+    "port": 53,
+    "upstream_dns": "9.9.9.9",
+    "upstream_port": 53,
+    "upstream_tcp_port": 53,
+    "upstream_transport": "udp"
+  },
+  "watchdog": {
+    "_comment": "The watchdog probes the guardian with a real DNS question and checks its heartbeat. probe_domain is answered by the guardian itself from its own table, so the probe never leaves the house.",
+    "heartbeat_seconds": 10,
+    "probe_domain": "home.dome",
+    "probe_interval_seconds": 30
+  }
+}

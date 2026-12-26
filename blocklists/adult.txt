@@ -1,0 +1,16 @@
+# Home Dome starter list: adult content.
+# Blocked by the family profile. Deliberately short starter list —
+# households that want broader coverage should merge a public category
+# list locally (see DEPLOY.md); Home Dome ships no bulk adult feed.
+# One domain per line; a listed domain also covers its subdomains.
+# ---
+pornhub.com
+xvideos.com
+xnxx.com
+redtube.com
+youporn.com
+brazzers.com
+onlyfans.com
+chaturbate.com
+livejasmin.com
+stripchat.com

@@ -1,0 +1,30 @@
+# Home Dome starter list: trackers and analytics beacons.
+# Domains whose main job is watching what people do, across sites and apps,
+# and reporting it back. Small hand-checked starter list.
+# One domain per line; a listed domain also covers its subdomains.
+# ---
+google-analytics.com
+googletagmanager.com
+scorecardresearch.com
+quantserve.com
+hotjar.com
+mouseflow.com
+fullstory.com
+segment.io
+segment.com
+amplitude.com
+mixpanel.com
+bugsnag.com
+nr-data.net
+newrelic.com
+graph.facebook.com
+connect.facebook.net
+analytics.twitter.com
+ads-twitter.com
+bat.bing.com
+clarity.ms
+matomo.cloud
+statcounter.com
+chartbeat.com
+parsely.com
+crazyegg.com

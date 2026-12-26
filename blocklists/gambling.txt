@@ -1,0 +1,15 @@
+# Home Dome starter list: gambling.
+# Blocked only for devices marked as a child's (kid: true) under the
+# family profile, and for every device if a household adds it by hand.
+# One domain per line; a listed domain also covers its subdomains.
+# ---
+draftkings.com
+fanduel.com
+betmgm.com
+caesars.com
+pokerstars.com
+bovada.lv
+bet365.com
+888casino.com
+partypoker.com
+stake.com

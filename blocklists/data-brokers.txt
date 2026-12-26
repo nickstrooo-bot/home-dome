@@ -1,0 +1,31 @@
+# Home Dome starter list: data brokers and people-search sellers.
+# Companies whose business is collecting, buying, and reselling information
+# about households, plus the collection endpoints TVs and apps report to.
+# Small hand-checked starter list. One domain per line;
+# a listed domain also covers its subdomains.
+# ---
+metrics.viddata-broker.com
+collect.viddata-broker.com
+acxiom.com
+liveramp.com
+ads.kochava.com
+kochava.com
+appsflyer.com
+adjust.com
+branch.io
+leanplum.com
+airship.com
+braze.com
+tealiumiq.com
+ensighten.com
+bluekai.com
+exelator.com
+lotame.com
+tapad.com
+drawbridge.com
+placeiq.com
+factual.com
+safegraph.com
+x-mode.net
+huq.io
+onAudience.com

@@ -1,0 +1,17 @@
+# Home Dome starter list: social platforms.
+# Blocked only for devices marked as a child's (kid: true) under the
+# family profile. Adults' devices are never filtered by this list.
+# One domain per line; a listed domain also covers its subdomains.
+# ---
+tiktok.com
+vm.tiktok.com
+instagram.com
+snapchat.com
+facebook.com
+fbcdn.net
+twitter.com
+x.com
+reddit.com
+discord.com
+twitch.tv
+omegle.com

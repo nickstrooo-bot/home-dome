@@ -1,0 +1,25 @@
+[Unit]
+Description=Home Dome guardian (DNS filter and household log)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=homedome
+Group=homedome
+WorkingDirectory=/opt/home-dome
+ExecStart=/usr/bin/python3 /opt/home-dome/guardian.py
+Restart=on-failure
+RestartSec=5
+# Binding port 53 as an unprivileged user:
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+# Sandboxing: the guardian writes only to its data directory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/home-dome/data
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

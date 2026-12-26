@@ -1,0 +1,25 @@
+# Home Dome starter list: advertising networks.
+# Domains whose main job is delivering ads into pages and apps.
+# Small hand-checked starter list. One domain per line;
+# a listed domain also covers its subdomains.
+# ---
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+ads.yahoo.com
+advertising.com
+adnxs.com
+adsrvr.org
+criteo.com
+taboola.com
+outbrain.com
+smartadserver.com
+pubmatic.com
+rubiconproject.com
+openx.net
+casalemedia.com
+contextweb.com
+amazon-adsystem.com
+ads.linkedin.com
+adservice.google.com
+pagead2.googlesyndication.com
