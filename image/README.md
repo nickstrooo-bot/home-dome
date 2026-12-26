@@ -67,10 +67,21 @@ index) plus a small initramfs that loads the virtio disk
 driver and hands over to the image's *real* root filesystem.
 The stand-in kernel's matching modules are copied into the
 boot copy only — never the artifact — so the booted system's
-module loader works under it. As of this writing that fix is
-in place and its run is the next thing owed; this section
-will be updated with what it actually proves, and nothing
-more.
+module loader works under it.
+
+Run #2 (2026-12-26) booted that stand-in kernel — the kernel
+spoke — but the guest exited inside twenty seconds and no
+first-boot marker was ever written. The root cause was in the
+initramfs, not the image: it shipped an empty `/dev`, so the
+kernel could not open a console for the stand-in init, which
+ran mute with its standard streams closed; the first failure
+inside it dropped to a shell that died on the spot, and the
+pipeline discarded the serial log that would have said so.
+The initramfs now carries static console nodes and re-attaches
+its streams, its failures end in a spoken FAILED and a
+power-off, and the serial log's tail is part of every report.
+That fix's run is the next thing owed; this section will be
+updated with what it actually proves, and nothing more.
 
 **Not verified: the finished image booting on a real Pi, and
 the emulated boot of the finished image.** Assembly is proven

@@ -53,6 +53,17 @@
 # proves is the filesystem, the first boot, and the guardian —
 # and the report's closing lines say so, in those words.
 #
+# Run #2 taught the boot manners it was missing: its initramfs
+# shipped an empty /dev, so the kernel could not open a console
+# for PID 1 and the stand-in init ran mute — every message
+# unwritten, its failure shell dead on arrival, the guest gone
+# inside one watcher sleep with the serial log discarded. The
+# initramfs now carries static console nodes and re-attaches
+# its stdio, failure inside the init ends in a spoken FAILED
+# and a power-off instead of a shell nobody can hear, and the
+# serial log's tail is part of the report, read again after
+# QEMU exits as well as during the boot.
+#
 # Knobs (seconds / MB, overridable):
 #   HOMEDOME_BOOT_TIMEOUT   900   the whole emulated boot
 #   HOMEDOME_QEMU_MEM       2048  guest memory
@@ -309,40 +320,72 @@ mkdir -p "$IRD/bin" "$IRD/proc" "$IRD/sys" "$IRD/dev" \
          "$IRD/newroot" "$IRD/usr/lib/modules"
 cp "$BUSYBOX_BIN" "$IRD/bin/busybox"
 chmod +x "$IRD/bin/busybox"
+# Static console nodes in the cpio. The kernel opens
+# /dev/console for PID 1 out of the initramfs itself, before
+# the init mounts anything — an empty /dev (Run #2) leaves
+# PID 1 mute, its streams closed from birth. mknod needs root;
+# cpio archives the nodes as they stand.
+sudo mknod -m 600 "$IRD/dev/console" c 5 1 \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "building the stand-in initramfs (the static console node could not be made)"
+sudo mknod -m 666 "$IRD/dev/null" c 1 3 \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "building the stand-in initramfs (the static null node could not be made)"
 cp -a "$MODSTAGE/usr/lib/modules/$KVER" "$IRD/usr/lib/modules/"
 ln -sfn usr/lib "$IRD/lib"
 cat > "$IRD/init" <<'INITEOF'
 #!/bin/busybox sh
 /bin/busybox --install -s /bin
+# The console comes first. The kernel opens /dev/console for
+# PID 1 out of the initramfs itself, before any mount — and
+# Run #2's initramfs shipped an empty /dev, so its PID 1 ran
+# with all three standard streams closed: every line below
+# would have died unheard, and the failure shell with it. The
+# cpio now carries static console/null nodes, and stdio is
+# re-attached from the freshly mounted devtmpfs besides.
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+exec </dev/console >/dev/console 2>&1
 echo "stand-in init: a generic kernel is booting the image's"
 echo "stand-in init: real root filesystem (the Pi kernel is"
 echo "stand-in init: not used under emulation, by design)"
-mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 ROOTDEV=/dev/vda2
 for p in $(cat /proc/cmdline); do
     case "$p" in root=*) ROOTDEV="${p#root=}" ;; esac
 done
-modprobe virtio_blk
+modprobe virtio_blk || \
+    echo "stand-in init: modprobe virtio_blk said no; looking anyway"
 n=0
 while [ ! -b "$ROOTDEV" ] && [ "$n" -lt 30 ]; do
     sleep 1
     n=$((n + 1))
 done
-if [ ! -b "$ROOTDEV" ] || ! mount "$ROOTDEV" /newroot; then
-    echo "stand-in init: FAILED — the root filesystem at"
-    echo "stand-in init: $ROOTDEV could not be mounted."
+fail() {
+    echo "stand-in init: FAILED — $1"
+    echo "stand-in init: what the initramfs can see:"
+    ls -l /dev/vd* /newroot 2>&1
+    sync
+    sleep 5
+    poweroff -f
     exec sh
+}
+if [ ! -b "$ROOTDEV" ]; then
+    fail "the root device $ROOTDEV never appeared."
+fi
+echo "stand-in init: root device $ROOTDEV is present."
+if ! mount -t ext4 "$ROOTDEV" /newroot \
+        && ! mount "$ROOTDEV" /newroot; then
+    fail "the root filesystem at $ROOTDEV could not be mounted."
 fi
 echo "stand-in init: mounted $ROOTDEV — switching to the"
 echo "stand-in init: image's real init now."
+if [ ! -e /newroot/sbin/init ]; then
+    fail "/newroot/sbin/init does not exist."
+fi
 mount -o move /dev /newroot/dev 2>/dev/null || true
 mount -o move /proc /newroot/proc 2>/dev/null || true
 mount -o move /sys /newroot/sys 2>/dev/null || true
-exec switch_root /newroot /sbin/init
-echo "stand-in init: FAILED — switch_root did not take over."
-exec sh
+exec switch_root -c /dev/console /newroot /sbin/init
+fail "switch_root did not take over."
 INITEOF
 chmod +x "$IRD/init"
 INITRD="$WORK/initramfs.cpio.gz"
@@ -422,11 +465,23 @@ while kill -0 "$QPID" 2>/dev/null; do
     sleep 20
 done
 wait "$QPID" 2>/dev/null
-if [ "$PANIC" = "1" ]; then
-    verdict_fail "ASSEMBLED, BOOT FAILED" "the kernel boot (panic in the serial log)"
+# The guest's own words are evidence — keep them. Run #2's
+# serial log died with its runner, so its failure could only
+# be reconstructed, never read. From here on the tail of the
+# log is part of this report whatever happens, and the panic /
+# FAILED checks run again now QEMU has exited: a failure fast
+# enough to live and die inside one 20-second watcher sleep
+# is invisible to the loop above.
+SERIAL_LINES="$(wc -l < "$SERIAL")"
+say ""
+say "The tail of the guest's serial log ($SERIAL_LINES lines"
+say "in all; the last 400 lines are part of this report):"
+tail -n 400 "$SERIAL" | sed 's/^/  | /' | tee -a "$REPORT" >/dev/null
+if [ "$PANIC" = "1" ] || grep -q "Kernel panic" "$SERIAL" 2>/dev/null; then
+    verdict_fail "ASSEMBLED, BOOT FAILED" "the kernel boot (panic in the serial log — its tail is above)"
 fi
-if [ "$INITFAIL" = "1" ]; then
-    verdict_fail "ASSEMBLED, BOOT FAILED" "the stand-in init (it could not mount the root filesystem — its own words are in the serial log)"
+if [ "$INITFAIL" = "1" ] || grep -q "stand-in init: FAILED" "$SERIAL" 2>/dev/null; then
+    verdict_fail "ASSEMBLED, BOOT FAILED" "the stand-in init (its FAILED line is in the serial log above)"
 fi
 grep -q "Linux version" "$SERIAL" \
     || verdict_fail "ASSEMBLED, BOOT FAILED" "the kernel boot (no kernel banner in the serial log)"
