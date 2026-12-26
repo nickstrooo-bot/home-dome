@@ -62,7 +62,12 @@
 # its stdio, failure inside the init ends in a spoken FAILED
 # and a power-off instead of a shell nobody can hear, and the
 # serial log's tail is part of the report, read again after
-# QEMU exits as well as during the boot.
+# QEMU exits as well as during the boot. Run #3's preserved
+# log then named the deeper fault the mute init had hidden:
+# the initramfs's "busybox" was the package's initramfs-tools
+# hook TEXT file, picked by a bare find -name, and the kernel
+# refused /init with ENOEXEC. The binary is now named by its
+# exact path and checked to be an arm64 ELF before it ships.
 #
 # Knobs (seconds / MB, overridable):
 #   HOMEDOME_BOOT_TIMEOUT   900   the whole emulated boot
@@ -278,9 +283,24 @@ dpkg-deb -x "$KD/kernel.deb" "$KD/kernel-x" \
 dpkg-deb -x "$KD/busybox.deb" "$KD/busybox-x" \
     || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the busybox package did not unpack)"
 KERNEL="$(find "$KD/kernel-x/boot" -name 'vmlinuz-*' -type f | head -1)"
-BUSYBOX_BIN="$(find "$KD/busybox-x" -name busybox -type f | head -1)"
-[ -n "$KERNEL" ] && [ -f "$KERNEL" ] && [ -n "$BUSYBOX_BIN" ] \
+# Name the busybox binary exactly: usr/bin/busybox in its
+# package. A bare `find -name busybox` also matches the
+# package's initramfs-tools hook file — a text file that only
+# mentions busybox — and Runs #2 and #3 both shipped that text
+# file as the initramfs's interpreter. The kernel's answer was
+# in Run #3's serial log: "Failed to execute /init (error -8)"
+# — ENOEXEC — and "No working init found."
+BUSYBOX_BIN="$KD/busybox-x/usr/bin/busybox"
+[ -n "$KERNEL" ] && [ -f "$KERNEL" ] && [ -f "$BUSYBOX_BIN" ] \
     || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (kernel or busybox missing after unpacking)"
+python3 - "$BUSYBOX_BIN" <<'PYEOF' \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the busybox chosen for the initramfs is not an arm64 ELF binary)"
+import struct, sys
+with open(sys.argv[1], "rb") as fh:
+    head = fh.read(20)
+if head[:4] != b"\x7fELF" or struct.unpack("<H", head[18:20])[0] != 183:
+    sys.exit(1)
+PYEOF
 KVER="$(basename "$KERNEL" | sed 's/^vmlinuz-//')"
 MODSRC="$KD/kernel-x/usr/lib/modules/$KVER"
 [ -d "$MODSRC" ] \
