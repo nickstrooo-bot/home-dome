@@ -68,6 +68,17 @@
 # hook TEXT file, picked by a bare find -name, and the kernel
 # refused /init with ENOEXEC. The binary is now named by its
 # exact path and checked to be an arm64 ELF before it ships.
+# Run #4 then booted the whole system: first boot ran end to
+# end and five of six markers were found — but one of the five
+# was a false positive (the 'guardian answers' marker matched
+# the review card's text, which the installer prints into the
+# same log), and the honest failure underneath it was timing:
+# the image's two duelling wait-online services held
+# network-online for most of the window, so the guardian was
+# only started after the self-check had already asked. The
+# marker is now anchored to first boot's own line, the boot
+# copy masks the unbounded networkd waiter, and first boot's
+# log and the self-check's account ride in the report in full.
 #
 # Knobs (seconds / MB, overridable):
 #   HOMEDOME_BOOT_TIMEOUT   900   the whole emulated boot
@@ -442,6 +453,19 @@ sudo mount "${LOOP}p2" "$MNT_ROOT" \
 sudo mkdir -p "$MNT_ROOT/usr/lib/modules"
 sudo cp -a "$MODSTAGE/usr/lib/modules/$KVER" "$MNT_ROOT/usr/lib/modules/" \
     || verdict_fail "ASSEMBLED, BOOT FAILED" "giving the boot copy the stand-in kernel's modules (the copy failed)"
+# The boot copy also masks the one boot brake the emulator
+# cannot outwait: systemd-networkd-wait-online, an unbounded
+# wait for a network manager this image does not use (its link
+# belongs to NetworkManager). Under emulation it held
+# network-online — and with it the first boot and the
+# guardian's own start — for most of Run #4's window; the
+# self-check asked before the guardian had ever been started
+# and got the honest answer "not answering". Boot copy only:
+# the artifact keeps the stock unit set, and on a real Pi,
+# with a real link, the wait is seconds and harmless.
+sudo ln -sf /dev/null \
+    "$MNT_ROOT/etc/systemd/system/systemd-networkd-wait-online.service" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "giving the boot copy the stand-in kernel's modules (masking the networkd wait-online brake failed)"
 sync
 cleanup_mount
 trap - EXIT
@@ -495,8 +519,8 @@ wait "$QPID" 2>/dev/null
 SERIAL_LINES="$(wc -l < "$SERIAL")"
 say ""
 say "The tail of the guest's serial log ($SERIAL_LINES lines"
-say "in all; the last 400 lines are part of this report):"
-tail -n 400 "$SERIAL" | sed 's/^/  | /' | tee -a "$REPORT" >/dev/null
+say "in all; the last 1200 lines are part of this report):"
+tail -n 1200 "$SERIAL" | sed 's/^/  | /' | tee -a "$REPORT" >/dev/null
 if [ "$PANIC" = "1" ] || grep -q "Kernel panic" "$SERIAL" 2>/dev/null; then
     verdict_fail "ASSEMBLED, BOOT FAILED" "the kernel boot (panic in the serial log — its tail is above)"
 fi
@@ -549,11 +573,24 @@ mark() { # NAME FILE PATTERN — or NAME FILE_EXISTS PATH
 }
 mark "first-boot started"    grep   "$FBLOG" "=== home-dome first boot"
 mark "install completed"     grep   "$FBLOG" "Installed for"
-mark "guardian answers"      grep   "$FBLOG" "the guardian answers"
+mark "guardian answers"      grep   "$FBLOG" "^the guardian answers$"
 mark "I am live."            grep   "$CHECK_TXT" "I am live."
 mark "first-boot done"       grep   "$FBLOG" "=== home-dome first boot: done ==="
 mark "first-boot done file"  exists "$DONE_FILE" ""
 say ""
+# The first boot's own witnesses, in full — they are small,
+# and a run that fails without them can only be guessed at
+# (Run #4's could be read only in fragments).
+if [ -f "$FBLOG" ]; then
+    say "First boot's own log, in full:"
+    sed 's/^/  /' "$FBLOG" | tee -a "$REPORT" >/dev/null
+    say ""
+fi
+if [ -f "$CHECK_TXT" ]; then
+    say "The self-check's full account:"
+    sed 's/^/  /' "$CHECK_TXT" | tee -a "$REPORT" >/dev/null
+    say ""
+fi
 if [ -f "$CHECK_TXT" ]; then
     say "The guardian's own words, from inside the booted image:"
     head -1 "$CHECK_TXT" | sed 's/^/  /'
