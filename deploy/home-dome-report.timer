@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly Home Dome report (Sunday, 7 p.m.)
+
+[Timer]
+OnCalendar=Sun *-*-* 19:00:00
+Persistent=true
+Unit=home-dome-report.service
+
+[Install]
+WantedBy=timers.target

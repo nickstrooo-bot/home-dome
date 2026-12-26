@@ -1,0 +1,23 @@
+# Home Dome list update — ONLY for households that chose scheduled
+# updates at install (lists.scheduled_update in config.json). The
+# update fetches the same public list files anyone can download;
+# the fetch carries no account, no key, and nothing about the
+# household. If you did not choose scheduled updates, do not enable
+# this timer — bring lists in with: python3 lists.py import
+
+[Unit]
+Description=Home Dome blocking-list update (owner-scheduled fetch of public list files)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=homedome
+Group=homedome
+WorkingDirectory=/opt/home-dome
+ExecStart=/usr/bin/python3 /opt/home-dome/lists.py update
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/home-dome/lists
+ProtectHome=true

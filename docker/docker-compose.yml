@@ -1,0 +1,28 @@
+# Home Dome in Docker — the whole deploy is:
+#
+#     docker compose up -d
+#
+# Host networking is deliberate, not lazy: the guardian must
+# hear DNS questions arriving from the household's real device
+# addresses, and answer on port 53 at an address the router can
+# point at. A bridge network would hide every device behind the
+# container host's address and break the report's device names.
+#
+# The household's diary lives in the named volume below — on
+# this machine, in this house, nowhere else. Removing the
+# container does not remove it; removing the volume does, and
+# that is the household's call to make, not the software's.
+services:
+  home-dome:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: home-dome:latest
+    container_name: home-dome
+    network_mode: host
+    volumes:
+      - home-dome-data:/opt/home-dome/data
+    restart: unless-stopped
+
+volumes:
+  home-dome-data:

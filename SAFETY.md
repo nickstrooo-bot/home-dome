@@ -13,10 +13,17 @@ be ticked, stop and fix that first.
       anything else; check the code, that is the point of releasing
       it openly.
 - [ ] **The household's log stays in the household.** No telemetry,
-      no analytics, no update checks, no cloud. The only outbound
-      traffic in the design is (a) DNS lookups to the one upstream
-      resolver the household configured and (b) alerts to the one
-      webhook the household configured, if any. Everything else is
+      no analytics, no cloud. The only outbound traffic in the
+      design is (a) DNS lookups to the one upstream resolver the
+      household chose at install — asked out loud, in plain
+      language, including whether the road is encrypted (DNS over
+      TLS) or in the clear; (b) alerts to the one webhook the
+      household configured, if any; and (c) *only if the household
+      turned it on*, the scheduled blocklist fetch: a plain fetch
+      of public list files, carrying no account, no key, and
+      nothing about the household. It is off by default, the
+      installer discloses it at the moment of choice, and the
+      offline USB import always exists instead. Everything else is
       files on the household's own machine.
 - [ ] **No phone-home proof is current.** `python3 selftest.py`
       passes, including the socket-guard check: during the whole
@@ -29,9 +36,14 @@ be ticked, stop and fix that first.
       scan, slow, or impersonate anything outside that door.
 - [ ] **The lists are the household's.** Blocking policy lives in
       readable text files under `blocklists/`, grouped by plain
-      categories. Nothing is blocked by a list the household cannot
-      open and read. If you add a public list, you are choosing it —
-      merge it locally, and keep the merged file readable.
+      categories, and the household's allowlist beats every list.
+      Underneath sits the bundled snapshot of public curated lists
+      (`lists/`): provenance and licences are recorded in
+      `lists/PROVENANCE.md`, every file is integrity-checked before
+      use, a snapshot that fails its check is refused whole with an
+      alert, and the previous set is always kept for one-command
+      rollback (`python3 lists.py rollback`). Nothing is blocked by
+      a list the household cannot open and read.
 
 ## Data hygiene
 
@@ -45,6 +57,12 @@ be ticked, stop and fix that first.
       what the TV watches, when the house is empty. Treat `data/`
       like a diary. It is protected by nothing but the machine it
       sits on, so the machine matters (see DEPLOY.md).
+- [ ] **The diary expires.** Retention is on by default: detail
+      rows older than eight weeks (`retention.detail_days`, 56)
+      are folded into weekly counts — totals only, no domains —
+      and deleted, automatically. Check the setting is still at a
+      value the household chose knowingly, and know that the
+      watchdog alerts before the disk can fill in any case.
 - [ ] **Children's devices get named carefully.** The report speaks
       about devices, by the names you gave them. "Wren's tablet" in
       a fixture is fine; in a real house, consider whether the name
@@ -70,10 +88,16 @@ be ticked, stop and fix that first.
 - [ ] **The failure mode is understood.** If the guardian machine
       dies and the router points only at it, the house loses DNS —
       loudly, which is deliberate (the alternative is filtering that
-      silently stops). DEPLOY.md shows the softer option (a second
-      resolver as the router's fallback) and says plainly what it
-      costs: questions that go to the fallback are not filtered or
-      logged.
+      silently stops). The installer makes the household pick this
+      on purpose (*loud* vs. *soft fallback*) and records the
+      choice; DEPLOY.md states what the fallback costs: questions
+      that go to the fallback are not filtered or logged.
+- [ ] **SafeSearch is a household choice, off by default.** If it
+      is on, it applies to children's devices only, and all it does
+      is answer their searches with a signpost to the services' own
+      safe versions. It does not inspect searches, and it does not
+      work on browsers that do their own encrypted DNS — nobody in
+      the house should believe otherwise.
 - [ ] **Port 53 is the only door.** The guardian binds DNS ports
       and nothing else. It has no web interface, no remote login, no
       admin panel to attack. Configuration is a file on the machine.

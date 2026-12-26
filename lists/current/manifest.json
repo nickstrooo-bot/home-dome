@@ -1,0 +1,94 @@
+{
+  "builder": "lists/build_lists.py (maintainer tool, run at build time \u2014 never by an installed guardian)",
+  "built": "2026-12-26T02:54:34Z",
+  "categories": {
+    "ads-trackers": 292774,
+    "adult": 314852,
+    "gambling": 115089,
+    "malware": 270860,
+    "social": 8245
+  },
+  "format_version": 1,
+  "sha256": {
+    "ads-trackers": "0138961588f04f7cb4cc7c3773c6e72a59bc8f015a6e994b07fd076b1e212d82",
+    "adult": "c646fad0c74c34d3992e8d3e034eeb44c7feab3c2050b67bc792a23c7a5b825a",
+    "gambling": "b3a33ddb5c4c6e11196b7513259d90a8e03f6fe989d8b8792a458ad6c2c223b9",
+    "malware": "d3b3061847cf0b3cbb2ab4d1b2d96ac9b5d36277e0424cb3fb4e2b2464a0d8ec",
+    "social": "dd2496f16fc8c22145ed86a8bfe1411b969e8b3cf22ac449ee58027d9f49ea02"
+  },
+  "sources": [
+    {
+      "entries_parsed": 91972,
+      "fetched": "2026-12-26",
+      "license": "MIT",
+      "name": "StevenBlack unified hosts",
+      "new_domains_contributed": 91972,
+      "note": "Aggregated ad, tracking and malware hosts from many curated sources, maintained by Steven Black and contributors.",
+      "url": "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
+    },
+    {
+      "entries_parsed": 218240,
+      "fetched": "2026-12-26",
+      "license": "Free to use; attribution to oisd.nl (see PROVENANCE.md)",
+      "name": "OISD Big",
+      "new_domains_contributed": 196091,
+      "note": "OISD Big \u2014 'Block. Don't break.' Advertising, tracking, telemetry and malware domains, compiled from many lists with an emphasis on not breaking legitimate sites.",
+      "url": "https://big.oisd.nl/"
+    },
+    {
+      "entries_parsed": 198641,
+      "fetched": "2026-12-26",
+      "license": "GPL-3.0 (list data; see PROVENANCE.md)",
+      "name": "HaGeZi Multi (only-domains form)",
+      "new_domains_contributed": 99371,
+      "note": "HaGeZi Multi \u2014 ads, tracking, telemetry and other unwanted callers, normalised from many sources.",
+      "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
+    },
+    {
+      "entries_parsed": 270825,
+      "fetched": "2026-12-26",
+      "license": "GPL-3.0 (list data; see PROVENANCE.md)",
+      "name": "HaGeZi Threat Intelligence Feed, medium (only-domains form)",
+      "new_domains_contributed": 270825,
+      "note": "HaGeZi TIF medium \u2014 malware, phishing, scam, ransomware and cryptojacking domains from threat intelligence feeds. The medium tier is the maintainer's middle setting; the full feed is several times larger.",
+      "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.medium-onlydomains.txt"
+    },
+    {
+      "entries_parsed": 9662,
+      "fetched": "2026-12-26",
+      "license": "GPL-3.0 (list data; see PROVENANCE.md)",
+      "name": "HaGeZi Fake (only-domains form)",
+      "new_domains_contributed": 35,
+      "note": "HaGeZi Fake \u2014 fake shops, fake news and scam domains. Filed under malware: a fake shop is a phishing page with a till.",
+      "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt"
+    },
+    {
+      "entries_parsed": 315651,
+      "fetched": "2026-12-26",
+      "license": "GPL-3.0 (list data; see PROVENANCE.md)",
+      "name": "HaGeZi NSFW (only-domains form)",
+      "new_domains_contributed": 315651,
+      "note": "HaGeZi NSFW \u2014 adult-content domains.",
+      "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
+    },
+    {
+      "entries_parsed": 120421,
+      "fetched": "2026-12-26",
+      "license": "GPL-3.0 (list data; see PROVENANCE.md)",
+      "name": "HaGeZi Gambling, medium (only-domains form)",
+      "new_domains_contributed": 120421,
+      "note": "HaGeZi Gambling medium tier \u2014 gambling and betting domains.",
+      "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling.medium-onlydomains.txt"
+    },
+    {
+      "entries_parsed": 8269,
+      "fetched": "2026-12-26",
+      "license": "GPL-3.0 (list data; see PROVENANCE.md)",
+      "name": "HaGeZi Social (only-domains form)",
+      "new_domains_contributed": 8269,
+      "note": "HaGeZi Social \u2014 social-network domains.",
+      "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt"
+    }
+  ],
+  "total_domains": 1001820
+}

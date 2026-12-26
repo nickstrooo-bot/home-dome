@@ -25,6 +25,9 @@ KIND_LABELS = {
     "watchdog-recovered": "Guardian recovered",
     "guardian-started": "Guardian started",
     "guardian-stopped": "Guardian stopped",
+    "list-problem": "Blocking list problem",
+    "disk-low": "Disk space low",
+    "ipv6-unavailable": "IPv6 not covered",
 }
 
 
@@ -57,6 +60,9 @@ class AlertDispatcher:
             "subject": subject,
             "severity": severity,
             "message": message,
+            # "detail" is the Phase 1 name for the message text; it
+            # stays in the record so older readers keep working.
+            "detail": message,
             "suppressed_repeats": suppressed,
         }
         if self.file_enabled:

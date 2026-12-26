@@ -1,0 +1,9 @@
+data
+REVIEW-CARD.txt
+deploy/generated
+image/.work
+image/dist
+image/payload-out
+__pycache__
+*.pyc
+.git

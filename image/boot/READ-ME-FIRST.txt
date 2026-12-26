@@ -1,0 +1,59 @@
+HOME DOME — READ THIS FIRST
+===========================
+
+This SD card holds a Raspberry Pi with a job: it is your home's
+DNS guardian. It stops the calls your household never asked for —
+trackers, advertising networks, data brokers, malware — and once
+a week it explains itself in plain language, in a report written
+to be read aloud.
+
+WHAT HAPPENS AT FIRST BOOT
+--------------------------
+Plug the Pi into your router with a cable if you can, and turn it
+on. Give it a few minutes. On its own, it will:
+
+  1. Install itself with the standard choices (no questions).
+  2. Start the guardian and its watchdog.
+  3. Check itself, five ways, and write down what it found.
+
+Two files will appear on THIS card partition afterwards:
+
+  REVIEW-CARD.txt    — every choice the install made, in plain
+                       words, and the one line that changes each.
+  FIRST-BOOT-CHECK.txt — the guardian proving itself, out loud.
+
+The review card is the agreement. Read it before you change
+anything; nothing on it is locked in.
+
+THE LOGIN
+---------
+This image was built with a username and password chosen by
+whoever built it (see image/README.md in the project). Sign in
+with those, and change the password the first time you do:
+passwd. If the image was built without a login, Raspberry Pi OS
+will ask you to create one at the console on first boot — and
+until you do, the guardian still runs, but you cannot sign in
+over the network.
+
+WI-FI
+-----
+The image does not know your Wi-Fi password. Use a cable for the
+first boot, or set the Wi-Fi name and password in Raspberry Pi
+Imager's settings when you flash the card (choose "Use custom
+image"). A guardian on a cable is the better guardian anyway: it
+does not lose its post when the Wi-Fi hiccups.
+
+THE ONE JOB LEFT FOR YOU
+------------------------
+Point your router's DNS at the Pi's address. Until you do, the
+guardian is awake but nobody is asking it anything. The project
+has a plain-language walk-through for your router family in
+docs/routers/ — Netgear, TP-Link, ASUS, Linksys, eero, Google,
+and the ISP gateways that will not let you (with what to do
+instead). The Pi's address is in your router's device list, and
+the weekly report names it too.
+
+Nothing on this card phones home. The guardian's whole list of
+outbound paths fits on the review card. That is the design, and
+the self-check in the project (python3 selfcheck.py) proves the
+guardian is doing it.

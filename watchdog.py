@@ -21,6 +21,7 @@ to the guardian on this machine. Nothing else, ever.
 
 import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -94,6 +95,8 @@ class Watchdog:
         self.interval = float(wcfg.get("probe_interval_seconds", 30))
         self.heartbeat_max_age = float(
             wcfg.get("heartbeat_seconds", 10)) * 4
+        self.disk_min_free_mb = float(
+            wcfg.get("disk_min_free_mb", 250))
         data_dir = os.path.join(
             base_dir, config.get("paths", {}).get("data_dir", "data"))
         self.data_dir = data_dir
@@ -167,9 +170,53 @@ class Watchdog:
                 self._record_event("restart-failed", str(exc))
         return "down"
 
+    def check_disk(self):
+        """Is the diary in danger of filling the disk?
+
+        Retention (retention.py) expires old detail before this
+        should ever matter; this is the backstop that speaks before
+        a full disk can kill the guardian. Returns 'ok', 'low', or
+        None if the disk cannot be read.
+        """
+        try:
+            free_mb = shutil.disk_usage(self.data_dir).free / (1024 * 1024)
+        except OSError:
+            return None
+        if free_mb < self.disk_min_free_mb:
+            self.alerts.fire(
+                "disk-low", "guardian-machine",
+                f"The machine the guardian lives on is nearly out "
+                f"of disk space: about {free_mb:,.0f} megabytes "
+                f"free. If the disk fills, the guardian cannot "
+                f"write its log and will stop. Free some space, or "
+                f"shorten how long the diary is kept "
+                f"(retention.detail_days in config.json).",
+                severity="high")
+            return "low"
+        return "ok"
+
+    def _write_own_heartbeat(self):
+        """Stamp the watchdog's own heartbeat file.
+
+        The guardian has a heartbeat; the watchdog needs one too,
+        or nothing can prove the watcher itself is awake. The
+        self-check (selfcheck.py) reads this file. Best effort: a
+        failed stamp must never kill the watchdog.
+        """
+        try:
+            os.makedirs(self.data_dir, exist_ok=True)
+            path = os.path.join(self.data_dir,
+                                "watchdog-heartbeat.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"ts": time.time(), "pid": os.getpid()}, fh)
+        except OSError:
+            pass
+
     def run_forever(self):
         while True:
+            self._write_own_heartbeat()
             self.check_once()
+            self.check_disk()
             time.sleep(self.interval)
 
 

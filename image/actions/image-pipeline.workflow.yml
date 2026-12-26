@@ -1,0 +1,46 @@
+# Home Dome image pipeline — the workflow SOURCE.
+#
+# This file is the complete workflow, kept under a name
+# GitHub does not act on. Its home is:
+#
+#     .github/workflows/image-pipeline.yml
+#
+# It is placed there by hand (the GitHub web UI) because the
+# command-line token this project is built with does not carry
+# the `workflow` scope and cannot push workflow files. Content
+# below the line is the workflow, verbatim — copy it whole.
+# ----------------------------------------------------------------
+name: Home Dome image pipeline
+
+# Manual only. Assembling and booting an SD image is a
+# deliberate act, not something every push should spend
+# runner time on.
+on:
+  workflow_dispatch:
+
+jobs:
+  image-pipeline:
+    name: Assemble the image and boot it (Tier B)
+    runs-on: ubuntu-latest
+    # The script's own budgets add up to well under an hour;
+    # this cap is the backstop, far inside GitHub's 6-hour
+    # job limit.
+    timeout-minutes: 120
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+
+      - name: Assemble, boot, and report
+        run: bash image/actions/run-image-pipeline.sh
+
+      # The report (and the image, if assembly got that far)
+      # must survive a failed run — a failure you cannot read
+      # is a failure you have to guess at.
+      - name: Upload the image and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-dome-image
+          path: dist/
+          retention-days: 14
+          if-no-files-found: warn

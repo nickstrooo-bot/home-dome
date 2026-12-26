@@ -1,0 +1,23 @@
+# Home Dome behind a bridge — the lesser door.
+#
+# Use ONLY on a host where host networking cannot work
+# (see docker/README.md, "Docker Desktop on a Mac or
+# Windows"). It publishes port 53 instead of sharing the
+# host's network:
+#
+#     docker compose -f docker-compose.yml \
+#                    -f docker-compose.bridge.yml up -d
+#
+# The guardian is then reachable at the host machine's
+# address and filtering works in full — but every question
+# arrives wearing the Docker bridge's address, so the
+# weekly report sees one device (the bridge) instead of
+# the household. Per-device names, per-device rules and
+# new-device alerts are the cost. Host port 53 must be
+# free, exactly as with host networking.
+services:
+  home-dome:
+    network_mode: bridge
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"

@@ -1,0 +1,15 @@
+[Unit]
+Description=Home Dome first boot - install with the standard choices, prove it, retire
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/opt/home-dome/data/FIRST-BOOT-DONE
+Before=home-dome.service home-dome-watchdog.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/home-dome/image/firstboot/first-boot.sh
+RemainAfterExit=yes
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

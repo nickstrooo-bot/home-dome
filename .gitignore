@@ -1,0 +1,31 @@
+# Home Dome — what never goes in git.
+#
+# The image build and the emulation test keep their scratch in
+# work directories inside this tree (the stock Raspberry Pi OS
+# image, extracted root filesystems, throwaway run copies).
+# Those are gigabytes of other people's operating system and
+# this run's debris — the stock image is fetched by URL and
+# verified by checksum wherever it is needed (see
+# image/build-image.sh), never stored here.
+
+# Image build + emulation scratch
+image/.work/
+image/qemu/.work-qemu/
+image/payload-out/
+
+# The finished image is a build artifact (the Actions pipeline
+# attaches it to the run; see image/actions/).
+image/dist/
+
+# Runtime state — a household's diary is never source code
+data/
+deploy/generated/
+REVIEW-CARD.txt
+
+# List rollback copies (the snapshot in lists/current/ is the
+# source of truth)
+lists/previous/
+
+# Python debris
+__pycache__/
+*.pyc

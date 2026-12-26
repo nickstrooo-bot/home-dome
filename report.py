@@ -29,11 +29,54 @@ CATEGORY_WORDS = {
     "malware": ("a malware or phishing address", "malware or phishing addresses"),
     "ads": ("an advertising network", "advertising networks"),
     "trackers": ("a tracker", "trackers"),
+    "ads-trackers": ("an ad or tracking network", "ad and tracking networks"),
     "data-brokers": ("a data broker", "data brokers"),
     "adult": ("an adult site", "adult sites"),
     "social": ("a social site", "social sites"),
     "gambling": ("a gambling site", "gambling sites"),
 }
+
+
+def upstream_note_from_config(config):
+    """One plain sentence naming who answers the allowed questions.
+
+    The audit's rule: the household should know its names have a
+    recipient. The report names the upstream once, and says whether
+    the road to it is encrypted.
+    """
+    rcfg = config.get("resolver", {})
+    label = rcfg.get("upstream_label") or rcfg.get("upstream_dns", "")
+    transport = rcfg.get("upstream_transport", "udp")
+    if rcfg.get("upstream_dns", "") in ("127.0.0.1", "::1"):
+        return ("Questions we allowed through were answered by a "
+                "resolver running on a machine in this house, so "
+                "the names never left home at all.")
+    if transport == "dot":
+        return (f"Questions we allowed through were answered by "
+                f"{label}, over an encrypted connection, so nobody "
+                f"between this house and {label} could read the "
+                f"names on the way. {label} itself sees the names "
+                f"it answers — that is how DNS works, and it is the "
+                f"choice recorded at install.")
+    return (f"Questions we allowed through were answered by {label}, "
+            f"in the clear, the way old-fashioned DNS works — "
+            f"anyone on the road between this house and {label} "
+            f"could read the names on the way. That is the choice "
+            f"recorded at install; the installer can change it to "
+            f"an encrypted service.")
+
+
+def _trend_phrase(now_count, before_count):
+    """'rose from X to Y' / 'fell from X to Y' / 'much the same'."""
+    if before_count == 0:
+        return f"began this week, at {fmt(now_count)}"
+    if now_count == before_count:
+        return f"the same as last week's {fmt(before_count)}"
+    if abs(now_count - before_count) <= max(2, before_count // 20):
+        return f"much the same as last week's {fmt(before_count)}"
+    if now_count > before_count:
+        return f"rose from {fmt(before_count)} last week"
+    return f"fell from {fmt(before_count)} last week"
 
 
 def call_phrase(count, category):
@@ -65,9 +108,10 @@ def day_name(ts):
 
 
 def generate_report(db_path, data_dir, household_name, descriptions,
-                    end_ts=None, days=7):
+                    end_ts=None, days=7, upstream_note=None):
     end_ts = end_ts or time.time()
     start_ts = end_ts - days * 86400
+    prev_start = start_ts - days * 86400
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
 
@@ -103,6 +147,20 @@ def generate_report(db_path, data_dir, household_name, descriptions,
     new_devices = [row for row in devices.values()
                    if not row["named"]
                    and start_ts <= row["first_seen"] < end_ts]
+    prev_total = conn.execute(
+        "SELECT COUNT(*) c FROM queries WHERE ts >= ? AND ts < ?",
+        (prev_start, start_ts)).fetchone()["c"]
+    prev_blocked = conn.execute(
+        "SELECT COUNT(*) c FROM queries WHERE action = 'blocked'"
+        " AND ts >= ? AND ts < ?", (prev_start, start_ts)).fetchone()["c"]
+    prev_top = None
+    if top_blocked:
+        prev_top = conn.execute(
+            "SELECT COUNT(*) c FROM queries WHERE action = 'blocked'"
+            " AND domain = ? AND device_ip = ?"
+            " AND ts >= ? AND ts < ?",
+            (top_blocked[0]["domain"], top_blocked[0]["device_ip"],
+             prev_start, start_ts)).fetchone()["c"]
     conn.close()
 
     watchdog_events = []
@@ -142,6 +200,29 @@ def generate_report(db_path, data_dir, household_name, descriptions,
                  f"We stopped {fmt(blocked)} of them before they left "
                  f"the house.")
     lines.append("")
+
+    if upstream_note:
+        lines.append(upstream_note)
+        lines.append("")
+
+    if prev_total > 0:
+        lines.append("Compared with the week before:")
+        lines.append(
+            f"- Questions {_trend_phrase(total, prev_total)}; "
+            f"we stopped {fmt(blocked)}, "
+            f"{_trend_phrase(blocked, prev_blocked)}.")
+        if top_blocked and prev_top is not None:
+            row = top_blocked[0]
+            who = describe(row["domain"], descriptions, row["category"])
+            if prev_top == 0:
+                trend = "did not call at all last week"
+            else:
+                trend = _trend_phrase(row["c"], prev_top)
+            lines.append(
+                f"- The loudest stopped caller, "
+                f"{device_name(row['device_ip'])} calling {who}, "
+                f"{trend}.")
+        lines.append("")
 
     if top_blocked:
         lines.append("The loudest calls we stopped:")
@@ -239,7 +320,8 @@ def main():
     text = generate_report(
         os.path.join(data_dir, "home_dome.db"), data_dir,
         config.get("household", {}).get("name", "this household"),
-        descriptions, days=args.days)
+        descriptions, days=args.days,
+        upstream_note=upstream_note_from_config(config))
     output = args.output or os.path.join(data_dir, "weekly-report.txt")
     with open(output, "w", encoding="utf-8") as fh:
         fh.write(text)

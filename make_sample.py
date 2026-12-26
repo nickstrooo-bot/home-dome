@@ -1,12 +1,16 @@
-"""Regenerate sample-report.txt from the fictional Hartley week.
+"""Regenerate sample-report.txt from the fictional Hartley weeks.
 
     python3 make_sample.py
 
-Runs the fixture week (fixture_week.py) through a throwaway guardian
-with a pretend upstream on loopback, generates the weekly report from
-the resulting log, and writes it to sample-report.txt in this folder.
-Nothing leaves the machine and no real household is involved — the
-Hartleys are invented, and so is their week.
+Runs two simulated weeks (fixture_week.py) through a throwaway
+guardian with a pretend upstream on loopback, and generates the
+weekly report for the second week — so the sample shows the
+week-before comparison lines a real household sees from its
+second week on. The Hartleys' upstream is the installer's default
+(Quad9, encrypted), which is what the report's upstream line
+names; the mechanics run against the loopback fake, as in the
+self-test. Nothing leaves the machine and no real household is
+involved — the Hartleys are invented, and so are their weeks.
 """
 
 import datetime
@@ -30,7 +34,8 @@ def main():
         config = {
             "household": {"name": "the Hartley family"},
             "profile": {"name": "family"},
-            "resolver": {"bind": "127.0.0.1", "port": 0,
+            "resolver": {"bind": "127.0.0.1", "bind_ipv6": "",
+                         "port": 0,
                          "upstream_dns": "127.0.0.1",
                          "upstream_port": upstream.port,
                          "upstream_transport": "tcp",
@@ -49,16 +54,23 @@ def main():
             ]},
         }
         guard = guardian_mod.Guardian(config, base)
-        week_start = datetime.datetime(2026, 12, 14, 8, 0).timestamp()
-        fixture_week.run_week(guard, week_start)
+        week1_start = datetime.datetime(2026, 12, 7, 8, 0).timestamp()
+        week2_start = datetime.datetime(2026, 12, 14, 8, 0).timestamp()
+        fixture_week.run_week(guard, week1_start)
+        fixture_week.run_week(guard, week2_start,
+                              plan=fixture_week.week_plan_2())
         with open(os.path.join(base, "descriptions.json"),
                   encoding="utf-8") as fh:
             descriptions = json.load(fh)
         descriptions.pop("_comment", None)
+        note = report_mod.upstream_note_from_config({
+            "resolver": {"upstream_dns": "9.9.9.9",
+                         "upstream_transport": "dot",
+                         "upstream_label": "Quad9"}})
         text = report_mod.generate_report(
             os.path.join(tmp, "home_dome.db"), tmp,
             "the Hartley family", descriptions,
-            end_ts=week_start + 7 * 86400)
+            end_ts=week2_start + 7 * 86400, upstream_note=note)
     finally:
         upstream.stop()
     out = os.path.join(base, "sample-report.txt")

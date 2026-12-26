@@ -56,20 +56,34 @@ class FakeUpstream:
         self.thread = threading.Thread(target=self._serve, daemon=True)
         self.tcp_thread = threading.Thread(target=self._serve_tcp,
                                            daemon=True)
+        # Test instrumentation: how many questions reached the
+        # upstream (the cache tests count these), and whether to set
+        # the DNSSEC AD bit on answers (the pass-through test).
+        self.requests = 0
+        self.ad_bit = False
 
-    @staticmethod
-    def _answer(data):
+    def _answer(self, data):
         if len(data) < 12:
             return None
+        self.requests += 1
         txid = data[:2]
         qend = 12
         while qend < len(data) and data[qend] != 0:
             qend += data[qend] + 1
-        qend += 5  # zero byte + qtype + qclass
+        qend += 1  # the zero byte itself
+        if qend + 4 > len(data):
+            return None
+        qtype = struct.unpack(">H", data[qend:qend + 2])[0]
+        qend += 4  # qtype + qclass
         question = data[12:qend]
-        header = txid + struct.pack(">HHHHH", 0x8180, 1, 1, 0, 0)
-        answer = struct.pack(">HHHIH", 0xC00C, 1, 1, 60, 4) + \
-            socket.inet_aton("192.0.2.55")
+        flags = 0x81A0 if self.ad_bit else 0x8180
+        header = txid + struct.pack(">HHHHH", flags, 1, 1, 0, 0)
+        if qtype == 28:  # AAAA: a documentation-range IPv6 address
+            rdata = socket.inet_pton(socket.AF_INET6, "2001:db8::55")
+        else:
+            rdata = socket.inet_aton("192.0.2.55")
+        answer = struct.pack(">HHHIH", 0xC00C, qtype, 1, 60,
+                             len(rdata)) + rdata
         return header + question + answer
 
     def _serve(self):
@@ -186,16 +200,59 @@ def week_plan():
     return rows
 
 
-def run_week(guardian, week_start_ts):
+def week_plan_2():
+    """The second week: same household, a few honest changes.
+
+    The TV's broker calls are identical (212 — the trend line in
+    the report should say 'the same'), its ad calls rise, Wren
+    tries the social site more often, and the doorbell — after a
+    quiet update nobody remembers approving — calls the TV's data
+    broker three times. The stranger from week one is known by
+    now and asks its ordinary questions. No phishing this week:
+    the verdict should come out quiet, and earn it.
+    """
+    rows = []
+    for day in range(7):
+        broker_calls = 32 if day == 6 else 30
+        rows.append((day, TV, "metrics.viddata-broker.com", broker_calls))
+        rows.append((day, TV, "doubleclick.net", 26))
+        rows.append((day, TV, "scorecardresearch.com", 12))
+        rows.append((day, TV, "www.netflix.com", 6))
+        rows.append((day, TV, "www.youtube.com", 9))
+        rows.append((day, TABLET, "www.khanacademy.org", 14))
+        rows.append((day, TABLET, "play.minecraft.net", 11))
+        rows.append((day, TABLET, "google-analytics.com", 7))
+        rows.append((day, TABLET, "www.tiktok.com", 5))
+        rows.append((day, TABLET, "graph.facebook.com", 4))
+        rows.append((day, TABLET, "weather.com", 2))
+        rows.append((day, PHONE, "www.bbc.co.uk", 16))
+        rows.append((day, PHONE, "mail.google.com", 20))
+        rows.append((day, PHONE, "www.instagram.com", 8))
+        rows.append((day, PHONE, "googletagmanager.com", 5))
+        rows.append((day, PHONE, "www.metoffice.gov.uk", 3))
+        rows.append((day, LAPTOP, "www.theguardian.com", 12))
+        rows.append((day, LAPTOP, "github.com", 9))
+        rows.append((day, LAPTOP, "en.wikipedia.org", 7))
+        rows.append((day, LAPTOP, "hotjar.com", 2))
+        rows.append((day, DOORBELL, "api.doorbell-maker.example.com", 24))
+        rows.append((day, DOORBELL, "time.windows.com", 4))
+        rows.append((day, STRANGER, "www.google.com", 4))
+    rows.append((3, DOORBELL, "metrics.viddata-broker.com", 3))
+    return rows
+
+
+def run_week(guardian, week_start_ts, plan=None):
     """Drive the plan through the guardian's real decision path.
 
     Timestamps are rewritten afterwards so the log reads as a week;
     the decisions (blocked or allowed, and the alerts) are the
     guardian's own, made by the same code that runs live.
     """
+    if plan is None:
+        plan = week_plan()
     real_time = time.time
     try:
-        for day, ip, domain, count in week_plan():
+        for day, ip, domain, count in plan:
             moment = week_start_ts + day * 86400 + 3600
             time.time = lambda m=moment: m
             packet = make_packet(domain)

@@ -1,33 +1,38 @@
 Home Dome weekly report for the Hartley family.
 The week from Monday, December 14 to Monday, December 21.
 
-Your devices asked 1,597 questions this week. We stopped 570 of them before they left the house.
+Your devices asked 1,685 questions this week. We stopped 642 of them before they left the house.
+
+Questions we allowed through were answered by Quad9, over an encrypted connection, so nobody between this house and Quad9 could read the names on the way. Quad9 itself sees the names it answers — that is how DNS works, and it is the choice recorded at install.
+
+Compared with the week before:
+- Questions rose from 1,597 last week; we stopped 642, rose from 570 last week.
+- The loudest stopped caller, Living room TV calling a data broker, the same as last week's 212.
 
 The loudest calls we stopped:
 - Living room TV tried to call a data broker 212 times. We stopped every one.
-- Living room TV tried to call Google's ad network 126 times. We stopped every one.
+- Living room TV tried to call Google's ad network 182 times. We stopped every one.
 - Living room TV tried to call Comscore's audience tracker 84 times. We stopped every one.
 
 What we stopped, in plain terms:
-- 212 calls to data brokers.
+- 215 calls to data brokers.
 - 210 calls to trackers.
-- 126 calls to advertising networks.
-- 21 calls to social sites.
-- 1 call to a malware or phishing address.
+- 182 calls to advertising networks.
+- 35 calls to social sites.
 
 Device by device:
-- Living room TV asked 527 questions, and we stopped 422 of them.
+- Living room TV asked 583 questions, and we stopped 478 of them.
 - Alex's phone asked 364 questions, and we stopped 35 of them.
-- Wren's tablet asked 287 questions, and we stopped 98 of them.
-- Jordan's laptop asked 211 questions, and we stopped 15 of them.
-- Front doorbell asked 196 questions, and we stopped 0 of them.
-- the device at 192.168.1.77 asked 12 questions, and we stopped 0 of them.
+- Wren's tablet asked 301 questions, and we stopped 112 of them.
+- Jordan's laptop asked 210 questions, and we stopped 14 of them.
+- Front doorbell asked 199 questions, and we stopped 3 of them.
+- the device at 192.168.1.77 asked 28 questions, and we stopped 0 of them.
 
 On the children's devices:
-- Wren's tablet: we stopped 77 calls to trackers, 21 calls to social sites.
+- Wren's tablet: we stopped 77 calls to trackers, 35 calls to social sites.
 
-One new thing arrived: a device we have never seen joined on Wednesday and started asking questions. Its address is 192.168.1.77 and we do not have a name for it yet. If it is yours, give it a name in the configuration. If it is not yours, that is worth a look on its own.
+No new devices joined this week.
 
 The guardian was awake and answering all week.
 
-Verdict: worth a look.
+Verdict: a quiet week.
