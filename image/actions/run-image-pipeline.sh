@@ -34,9 +34,31 @@
 # snapshot discipline, the same rule the local emulation test
 # keeps with its pristine/run pair.
 #
+# THE STAND-IN KERNEL. Run #1 assembled the image cleanly and
+# then proved a hard fact: the stock Raspberry Pi kernel,
+# booted directly on qemu's generic `virt` machine, produces
+# no serial output at all — Pi kernels are built for Pi
+# hardware and commonly stay silent on the generic machine.
+# So the boot below uses the standard stand-in recipe: a
+# GENERIC arm64 kernel — Debian's cloud flavour for trixie,
+# the release the image's own userspace is built from, a
+# kernel made to run on virtual machines — plus a small
+# hand-built initramfs that loads the virtio disk driver from
+# that kernel's own modules and hands over to the image's
+# REAL root filesystem. The stand-in kernel's modules are also
+# copied into the boot copy (never the artifact), so the
+# booted system's own module loader finds a matching set.
+# The Pi's own kernel stays untouched inside the image,
+# exactly as it will boot on real hardware; what this run
+# proves is the filesystem, the first boot, and the guardian —
+# and the report's closing lines say so, in those words.
+#
 # Knobs (seconds / MB, overridable):
 #   HOMEDOME_BOOT_TIMEOUT   900   the whole emulated boot
-#   HOMEDOME_QEMU_MEM       1024  guest memory
+#   HOMEDOME_QEMU_MEM       2048  guest memory
+#   HOMEDOME_DEBIAN_RELEASE trixie  the Debian release whose
+#                                 cloud kernel stands in (the
+#                                 image's userspace is trixie)
 #
 # Time budget: prerequisites ~2 min, stock download ~2 min,
 # assembly + compression ~10 min, boot up to the timeout.
@@ -51,7 +73,9 @@ DIST="$PROJECT_DIR/dist"
 WORK="$(mktemp -d /tmp/homedome-pipeline.XXXXXX)"
 REPORT="$DIST/REPORT.txt"
 BOOT_TIMEOUT="${HOMEDOME_BOOT_TIMEOUT:-900}"
-QEMU_MEM="${HOMEDOME_QEMU_MEM:-1024}"
+QEMU_MEM="${HOMEDOME_QEMU_MEM:-2048}"
+DEBIAN_RELEASE="${HOMEDOME_DEBIAN_RELEASE:-trixie}"
+DEBIAN_MIRROR="https://deb.debian.org/debian"
 START=$SECONDS
 
 mkdir -p "$DIST"
@@ -74,20 +98,22 @@ say ""
 
 # ---------------------------------------------------------- prereqs
 
-say "Step 1: install the tools (qemu-system, mtools, e2fsprogs)."
+say "Step 1: install the tools (qemu-system, mtools, e2fsprogs,"
+say "cpio, kmod, gpgv)."
 if ! sudo apt-get update -qq >>"$REPORT" 2>&1; then
     verdict_fail "ASSEMBLY FAILED" "installing prerequisites (apt-get update)"
 fi
 if ! sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
         qemu-system-arm mtools e2fsprogs xz-utils curl openssl \
-        python3 >>"$REPORT" 2>&1; then
+        python3 cpio kmod gpgv dpkg >>"$REPORT" 2>&1; then
     verdict_fail "ASSEMBLY FAILED" "installing prerequisites (apt-get install)"
 fi
-for tool in qemu-system-aarch64 mcopy debugfs losetup xz; do
+for tool in qemu-system-aarch64 mcopy debugfs losetup xz cpio depmod gpgv dpkg-deb; do
     command -v "$tool" >/dev/null \
         || verdict_fail "ASSEMBLY FAILED" "installing prerequisites ($tool still missing)"
 done
-note "qemu-system-aarch64, mtools, debugfs, losetup all present."
+note "qemu-system-aarch64, mtools, debugfs, losetup, cpio,"
+note "depmod, gpgv all present."
 say ""
 
 # ---------------------------------------------------------- assemble
@@ -112,8 +138,11 @@ say ""
 
 # ---------------------------------------------------------- boot copy + kernel
 
-say "Step 3: prepare the boot — a copy of the image, and the"
-say "kernel out of it. The artifact itself is never booted."
+say "Step 3: prepare the boot — a copy of the image, and a"
+say "stand-in kernel to boot it with. The artifact itself is"
+say "never booted, and its own Pi kernel is never touched:"
+say "Run #1 proved the Pi kernel stays silent on the generic"
+say "virt machine, so a generic kernel stands in (see below)."
 BOOT_IMG="$WORK/boot.img"
 cp "$ASSEMBLED_IMG" "$BOOT_IMG" \
     || verdict_fail "ASSEMBLED, BOOT FAILED" "preparing the boot copy"
@@ -146,24 +175,221 @@ P2_COUNT=$(awk '$1=="linux" {print $3}' "$WORK/parts.txt")
 [ -n "$FAT_START" ] && [ -n "$P2_START" ] \
     || verdict_fail "ASSEMBLED, BOOT FAILED" "reading the image's partition table"
 
-dd if="$BOOT_IMG" of="$WORK/p2.ext4" bs=512 \
-    skip="$P2_START" count="$P2_COUNT" status=none \
-    || verdict_fail "ASSEMBLED, BOOT FAILED" "carving the root filesystem"
-mkdir -p "$WORK/bootfiles"
-debugfs -R "rdump /boot $WORK/bootfiles" "$WORK/p2.ext4" >/dev/null 2>&1
-# rdump's exact layout under the output dir varies; find the
-# files rather than assuming it.
-KERNEL="$(find "$WORK/bootfiles" -name 'vmlinuz-*' -type f 2>/dev/null | head -1)"
-INITRD="$(find "$WORK/bootfiles" -name 'initrd.img-*' -type f 2>/dev/null | head -1)"
-[ -n "$KERNEL" ] && [ -n "$INITRD" ] \
-    || verdict_fail "ASSEMBLED, BOOT FAILED" "extracting the kernel and initrd from the image"
-rm -f "$WORK/p2.ext4"
-note "kernel: $(basename "$KERNEL")"
+# --- the stand-in kernel, fetched and checked ----------------
+# Debian's cloud-flavour arm64 kernel for the same release the
+# image's userspace is built from: a generic kernel made for
+# virtual machines (virtio host, ext4 and the virt serial
+# console built in; the virtio disk/network drivers ship as
+# its modules). The fetch is verified the way the stock image
+# is: the release file is checked against Debian's own archive
+# keyring (fetched over HTTPS — the same bootstrap trust as
+# any first key fetch), the package index against the release
+# file, and each package against the index.
+say ""
+say "Step 3b: fetch the stand-in kernel (Debian $DEBIAN_RELEASE"
+say "cloud arm64 — a generic kernel built for virtual machines)"
+say "and the small initramfs that hands it the real root"
+say "filesystem."
+KD="$WORK/kernel"
+mkdir -p "$KD"
+KEYDEB="$(curl -fsSL "$DEBIAN_MIRROR/pool/main/d/debian-archive-keyring/" \
+    | grep -oE 'debian-archive-keyring_[0-9][^"]*_all\.deb' \
+    | sort -uV | tail -1)"
+[ -n "$KEYDEB" ] \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the Debian keyring package could not be named)"
+curl -fsSL -o "$KD/keyring.deb" \
+    "$DEBIAN_MIRROR/pool/main/d/debian-archive-keyring/$KEYDEB" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the Debian keyring download failed)"
+dpkg-deb -x "$KD/keyring.deb" "$KD/keyring-x" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the keyring package did not unpack)"
+curl -fsSL -o "$KD/InRelease" \
+    "$DEBIAN_MIRROR/dists/$DEBIAN_RELEASE/InRelease" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the release file download failed)"
+gpgv --keyring "$KD/keyring-x/usr/share/keyrings/debian-archive-keyring.gpg" \
+    "$KD/InRelease" >>"$REPORT" 2>&1 \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the release file's signature did not verify)"
+curl -fsSL -o "$KD/Packages.xz" \
+    "$DEBIAN_MIRROR/dists/$DEBIAN_RELEASE/main/binary-arm64/Packages.xz" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the package index download failed)"
+python3 - "$KD" <<'PYEOF' \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the package index did not match the signed release file)"
+import hashlib, lzma, re, sys
+kd = sys.argv[1]
+rel = open(f"{kd}/InRelease", encoding="utf-8", errors="replace").read()
+m = re.search(r"^ ([0-9a-f]{64}) +\d+ main/binary-arm64/Packages\.xz$",
+              rel, re.M)
+if not m:
+    sys.exit(1)
+raw = open(f"{kd}/Packages.xz", "rb").read()
+if hashlib.sha256(raw).hexdigest() != m.group(1):
+    sys.exit(1)
+pkgs = lzma.decompress(raw).decode("utf-8", "replace")
+stanzas = {}
+cur = {}
+for line in pkgs.splitlines():
+    if not line:
+        if "Package" in cur:
+            stanzas[cur["Package"]] = cur
+        cur = {}
+        continue
+    if line[0] == " ":
+        continue
+    k, _, v = line.partition(": ")
+    cur[k.strip()] = v.strip()
+if "Package" in cur:
+    stanzas[cur["Package"]] = cur
+meta = stanzas.get("linux-image-cloud-arm64")
+if not meta:
+    sys.exit(1)
+kpkg_name = meta.get("Depends", "").split()[0]
+kpkg = stanzas.get(kpkg_name)
+bb = stanzas.get("busybox-static")
+if not kpkg or not bb:
+    sys.exit(1)
+with open(f"{kd}/fetch.txt", "w") as fh:
+    fh.write(f"KERNEL_PKG={kpkg_name}\n")
+    fh.write(f"KERNEL_FILE={kpkg['Filename']}\n")
+    fh.write(f"KERNEL_SHA256={kpkg['SHA256']}\n")
+    fh.write(f"BUSYBOX_FILE={bb['Filename']}\n")
+    fh.write(f"BUSYBOX_SHA256={bb['SHA256']}\n")
+PYEOF
+# shellcheck disable=SC1091
+. "$KD/fetch.txt"
+curl -fsSL -o "$KD/kernel.deb" "$DEBIAN_MIRROR/$KERNEL_FILE" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the kernel package download failed)"
+curl -fsSL -o "$KD/busybox.deb" "$DEBIAN_MIRROR/$BUSYBOX_FILE" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the busybox package download failed)"
+(cd "$KD" && printf '%s  kernel.deb\n%s  busybox.deb\n' \
+    "$KERNEL_SHA256" "$BUSYBOX_SHA256" | sha256sum -c - >>"$REPORT" 2>&1) \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (a package did not match the signed index)"
+dpkg-deb -x "$KD/kernel.deb" "$KD/kernel-x" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the kernel package did not unpack)"
+dpkg-deb -x "$KD/busybox.deb" "$KD/busybox-x" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (the busybox package did not unpack)"
+KERNEL="$(find "$KD/kernel-x/boot" -name 'vmlinuz-*' -type f | head -1)"
+BUSYBOX_BIN="$(find "$KD/busybox-x" -name busybox -type f | head -1)"
+[ -n "$KERNEL" ] && [ -f "$KERNEL" ] && [ -n "$BUSYBOX_BIN" ] \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (kernel or busybox missing after unpacking)"
+KVER="$(basename "$KERNEL" | sed 's/^vmlinuz-//')"
+MODSRC="$KD/kernel-x/usr/lib/modules/$KVER"
+[ -d "$MODSRC" ] \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "fetching the stand-in kernel (its module tree is missing)"
+note "stand-in kernel: $KERNEL_PKG ($KVER), signature-checked"
+note "against Debian's signed package index."
+say ""
+
+# --- its modules, in a form a minimal initramfs can load ----
+# Debian ships its modules xz-compressed; the tiny module
+# loader in the initramfs cannot unpack those, so every module
+# is decompressed to a plain .ko here (the signature lives
+# inside the .ko and survives) and the module index is
+# regenerated over the plain files. One staging tree serves
+# both the initramfs and the boot copy's root filesystem.
+MODSTAGE="$WORK/modstage"
+mkdir -p "$MODSTAGE/usr/lib/modules"
+cp -a "$MODSRC" "$MODSTAGE/usr/lib/modules/"
+find "$MODSTAGE" -name '*.ko.xz' | while IFS= read -r f; do
+    xz -dk "$f"
+done
+find "$MODSTAGE" -name '*.ko.xz' -delete
+ln -sfn usr/lib "$MODSTAGE/lib"
+depmod -b "$MODSTAGE" "$KVER" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "preparing the stand-in kernel's modules (depmod failed)"
+
+# --- the initramfs -------------------------------------------
+# Busybox, the stand-in kernel's modules, and one small init:
+# load the virtio disk driver, wait for the root partition,
+# mount the image's REAL root filesystem, hand over to its
+# real init. If the mount fails the init says so on the
+# console in plain words and drops to a shell — the serial log
+# carries it, and the boot step below treats that sentence as
+# the failure it is.
+IRD="$WORK/initramfs"
+mkdir -p "$IRD/bin" "$IRD/proc" "$IRD/sys" "$IRD/dev" \
+         "$IRD/newroot" "$IRD/usr/lib/modules"
+cp "$BUSYBOX_BIN" "$IRD/bin/busybox"
+chmod +x "$IRD/bin/busybox"
+cp -a "$MODSTAGE/usr/lib/modules/$KVER" "$IRD/usr/lib/modules/"
+ln -sfn usr/lib "$IRD/lib"
+cat > "$IRD/init" <<'INITEOF'
+#!/bin/busybox sh
+/bin/busybox --install -s /bin
+echo "stand-in init: a generic kernel is booting the image's"
+echo "stand-in init: real root filesystem (the Pi kernel is"
+echo "stand-in init: not used under emulation, by design)"
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+ROOTDEV=/dev/vda2
+for p in $(cat /proc/cmdline); do
+    case "$p" in root=*) ROOTDEV="${p#root=}" ;; esac
+done
+modprobe virtio_blk
+n=0
+while [ ! -b "$ROOTDEV" ] && [ "$n" -lt 30 ]; do
+    sleep 1
+    n=$((n + 1))
+done
+if [ ! -b "$ROOTDEV" ] || ! mount "$ROOTDEV" /newroot; then
+    echo "stand-in init: FAILED — the root filesystem at"
+    echo "stand-in init: $ROOTDEV could not be mounted."
+    exec sh
+fi
+echo "stand-in init: mounted $ROOTDEV — switching to the"
+echo "stand-in init: image's real init now."
+mount -o move /dev /newroot/dev 2>/dev/null || true
+mount -o move /proc /newroot/proc 2>/dev/null || true
+mount -o move /sys /newroot/sys 2>/dev/null || true
+exec switch_root /newroot /sbin/init
+echo "stand-in init: FAILED — switch_root did not take over."
+exec sh
+INITEOF
+chmod +x "$IRD/init"
+INITRD="$WORK/initramfs.cpio.gz"
+(cd "$IRD" && find . -print0 | cpio --null -o -H newc --quiet \
+    | gzip -9 > "$INITRD") \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "building the stand-in initramfs"
+note "initramfs built: the stand-in kernel's own modules and a"
+note "busybox init that mounts the real root filesystem."
+say ""
+
+# --- the boot copy gets the stand-in kernel's modules --------
+# The booted system's module loader looks for modules matching
+# the RUNNING kernel; the image ships the Pi kernel's set, so
+# under the stand-in kernel nothing would load (the boot
+# partition's vfat, for one). The boot copy — never the
+# artifact — receives the stand-in kernel's matching modules,
+# so in-guest module loading works exactly as it will on the
+# Pi, where kernel and modules match by construction.
+say "Step 3c: give the boot copy (never the artifact) the"
+say "stand-in kernel's matching modules, so the booted system's"
+say "own module loader works under the stand-in kernel."
+LOOP=""
+MNT_ROOT="$WORK/mnt-root"
+cleanup_mount() {
+    mountpoint -q "$MNT_ROOT" && sudo umount "$MNT_ROOT" || true
+    [ -n "$LOOP" ] && sudo losetup -d "$LOOP" 2>/dev/null || true
+}
+trap cleanup_mount EXIT
+LOOP="$(sudo losetup -fP --show "$BOOT_IMG" 2>/dev/null)" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "giving the boot copy the stand-in kernel's modules (no loop device)"
+mkdir -p "$MNT_ROOT"
+sudo mount "${LOOP}p2" "$MNT_ROOT" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "giving the boot copy the stand-in kernel's modules (the root partition did not mount)"
+sudo mkdir -p "$MNT_ROOT/usr/lib/modules"
+sudo cp -a "$MODSTAGE/usr/lib/modules/$KVER" "$MNT_ROOT/usr/lib/modules/" \
+    || verdict_fail "ASSEMBLED, BOOT FAILED" "giving the boot copy the stand-in kernel's modules (the copy failed)"
+sync
+cleanup_mount
+trap - EXIT
+note "boot copy carries modules for $KVER; the artifact in"
+note "dist/ is byte-for-byte what build-image.sh produced."
 say ""
 
 # ---------------------------------------------------------- the boot
 
-say "Step 4: boot the assembled image under qemu-system"
+say "Step 4: boot the assembled image under qemu-system —"
+say "the stand-in kernel, the image's real root filesystem"
 say "(budget ${BOOT_TIMEOUT}s; the serial console is watched"
 say "while it runs, and the disk is read afterwards)."
 SERIAL="$WORK/boot-serial.log"
@@ -181,9 +407,15 @@ timeout --signal=TERM --kill-after=15 "$BOOT_TIMEOUT" \
         -monitor none -no-reboot &
 QPID=$!
 PANIC=0
+INITFAIL=0
 while kill -0 "$QPID" 2>/dev/null; do
     if grep -q "Kernel panic" "$SERIAL" 2>/dev/null; then
         PANIC=1
+        kill "$QPID" 2>/dev/null || true
+        break
+    fi
+    if grep -q "stand-in init: FAILED" "$SERIAL" 2>/dev/null; then
+        INITFAIL=1
         kill "$QPID" 2>/dev/null || true
         break
     fi
@@ -192,6 +424,9 @@ done
 wait "$QPID" 2>/dev/null
 if [ "$PANIC" = "1" ]; then
     verdict_fail "ASSEMBLED, BOOT FAILED" "the kernel boot (panic in the serial log)"
+fi
+if [ "$INITFAIL" = "1" ]; then
+    verdict_fail "ASSEMBLED, BOOT FAILED" "the stand-in init (it could not mount the root filesystem — its own words are in the serial log)"
 fi
 grep -q "Linux version" "$SERIAL" \
     || verdict_fail "ASSEMBLED, BOOT FAILED" "the kernel boot (no kernel banner in the serial log)"
@@ -259,9 +494,12 @@ say "All $FOUND markers found. The finished image is in this"
 say "artifact next to this report, with its checksum."
 say "Total time: $((SECONDS - START)) seconds."
 say ""
-say "Not proven by this run: real Pi hardware, the Pi firmware"
-say "boot path (this boot used the kernel directly, the way the"
-say "local Tier B does), and time spent living with the image."
-say "Those are the two-week soak's, and this report does not"
-say "claim them."
+say "Not proven by this run: real Pi hardware, and the Pi's"
+say "own boot path. The emulator booted a stand-in generic"
+say "kernel (Debian's cloud kernel, built for virtual machines)"
+say "against the image's real root filesystem; the Pi-specific"
+say "kernel and firmware path inside the image are untouched"
+say "and are proven only on real hardware. Time spent living"
+say "with the image is likewise unproven — those are the"
+say "two-week soak's, and this report does not claim them."
 exit 0

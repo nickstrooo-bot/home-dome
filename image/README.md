@@ -47,17 +47,42 @@ Tier A, run 2026-12-26 on the build machine — full account in
   `build-image.sh`, dynamically as well as by name, and the
   bounded test now proves the payload assembles in seconds.
 
-**Not verified: the finished image booting on a real Pi.** The
+Verified by the GitHub Actions image pipeline
+(`image/actions/run-image-pipeline.sh`, Run #1, 2026-12-26):
+
+- the finished image **assembles** on an ordinary Linux runner:
+  the stock image downloaded and checksum-verified, the payload
+  laid into its partitions with loop devices, the compressed
+  artifact and its checksum produced;
+- the same run's first boot attempt **failed at the first
+  marker**: the stock Raspberry Pi kernel, booted directly on
+  the emulator's generic `virt` machine, produced no serial
+  output at all — Pi kernels are built for Pi hardware and
+  commonly stay silent on the generic machine.
+
+The pipeline's boot now uses a stand-in: a generic arm64
+kernel (Debian's cloud flavour, built for virtual machines,
+fetched and signature-checked against Debian's signed package
+index) plus a small initramfs that loads the virtio disk
+driver and hands over to the image's *real* root filesystem.
+The stand-in kernel's matching modules are copied into the
+boot copy only — never the artifact — so the booted system's
+module loader works under it. As of this writing that fix is
+in place and its run is the next thing owed; this section
+will be updated with what it actually proves, and nothing
+more.
+
+**Not verified: the finished image booting on a real Pi, and
+the emulated boot of the finished image.** Assembly is proven
+(see above); a boot — emulated or real — is not, yet. The
 machine this was built on has no way to open an image's
-partitions (no loop devices) and no Pi to boot one in, so the
-final assembly step and the first real boot are exactly what
-the project's two-week soak on real hardware is for. The build
-script says so too, out loud, when it cannot finish. Do not
+partitions (no loop devices) and no Pi to boot one in. Do not
 treat this image as proven until a Pi has booted it and the
-soak has run. The emulation test's Tier B — a qemu-system
-machine boot — is scripted and bounded but has not run here:
-`qemu-system-aarch64` is not installed on the build machine
-and its package manager is locked.
+two-week soak has run. The emulation test's Tier B — a
+qemu-system machine boot of the stock image — is scripted and
+bounded but has not run here: `qemu-system-aarch64` is not
+installed on the build machine and its package manager is
+locked.
 
 ## Inputs
 
