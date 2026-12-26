@@ -104,20 +104,32 @@ proof step impossible under systemd, on any hardware. (The
 sandbox first-boot simulation could not see it: it starts the
 guardian directly, by design.) The `Before=` line is removed;
 the script's own order — install first, then activate — is
-the sequencing, as the script's header always described. The
-run that proves the whole chain is the next thing owed.
+the sequencing, as the script's header always described.
 
-**Not verified: the finished image booting on a real Pi, and
-the emulated boot of the finished image.** Assembly is proven
-(see above); a boot — emulated or real — is not, yet. The
-machine this was built on has no way to open an image's
-partitions (no loop devices) and no Pi to boot one in. Do not
-treat this image as proven until a Pi has booted it and the
-two-week soak has run. The emulation test's Tier B — a
-qemu-system machine boot of the stock image — is scripted and
-bounded but has not run here: `qemu-system-aarch64` is not
-installed on the build machine and its package manager is
-locked.
+Run #6 (2026-12-26) is the proof: **ASSEMBLED AND BOOTED**,
+all six markers found, in the pipeline's own words. The
+guardian's self-check, run inside the booted image against
+the guardian the boot itself had started, said: *"I am live.
+I can see 0 devices. In the time I have been watching, I have
+already stopped the device at 127.0.0.1 calling Google's
+website tracker once. My watchdog is awake, and your weekly
+report is scheduled."* (Zero devices is the emulator's truth:
+the only caller was the guardian's own house on loopback.)
+
+**Not verified: the finished image booting on a real Pi.**
+The emulated boot of the finished image IS now verified —
+GitHub Actions Run #6, above: assembled on a runner, booted
+under qemu-system with a stand-in generic kernel against the
+image's real root filesystem, first boot completed, the
+guardian live and answering. What no emulator can prove is
+the Pi's own kernel and firmware path, and what no single
+boot can prove is time: do not treat this image as fully
+proven until a Pi has booted it and the two-week soak has
+run. The local emulation test's Tier B — a qemu-system
+machine boot run on the build machine — remains scripted
+and unrun here: `qemu-system-aarch64` is not installed on
+the build machine and its package manager is locked; the
+Actions pipeline is where the machine boot is exercised.
 
 ## Inputs
 
